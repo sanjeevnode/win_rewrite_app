@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gemini Rewrite — macOS installer (Hammerspoon)
+# Rewrite — macOS installer (Hammerspoon)
 # Works standalone via:
 #   curl -fsSL https://raw.githubusercontent.com/sanjeevnode/win_rewrite_app/master/macos/install.sh | bash
 set -euo pipefail
@@ -27,7 +27,7 @@ if [ ! -d "/Applications/Hammerspoon.app" ] && [ ! -d "$HOME/Applications/Hammer
   echo "Hammerspoon installed to ~/Applications."
 fi
 
-# --- Gemini Rewrite module: use local copy or fetch from the repo ---
+# --- Rewrite module: use local copy or fetch from the repo ---
 mkdir -p "$HS_DIR"
 if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/gemini-rewrite.lua" ]; then
   cp "$SCRIPT_DIR/gemini-rewrite.lua" "$HS_DIR/gemini-rewrite.lua"
@@ -66,7 +66,7 @@ REQUIRE_LINE='require("gemini-rewrite").start()'
 touch "$INIT"
 if ! grep -qF "$REQUIRE_LINE" "$INIT"; then
   printf '\n%s\n' "$REQUIRE_LINE" >> "$INIT"
-  echo "Added Gemini Rewrite to $INIT"
+  echo "Added Rewrite to $INIT"
 fi
 
 open -a Hammerspoon || true

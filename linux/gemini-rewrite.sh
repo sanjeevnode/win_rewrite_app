@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gemini Rewrite for Linux (X11)
+# Rewrite for Linux (X11)
 # Bind this script to a hotkey (e.g. Ctrl+Alt+C) in your desktop
 # environment's keyboard settings. When triggered, it copies the current
 # selection, rewrites it via the Gemini API, and pastes it back in place.
@@ -11,7 +11,7 @@ set -uo pipefail
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/gemini-rewrite/config"
 DEFAULT_MODEL="gemini-3.1-flash-lite"
 
-note() { command -v notify-send >/dev/null && notify-send "Gemini Rewrite" "$1" || echo "Gemini Rewrite: $1" >&2; }
+note() { command -v notify-send >/dev/null && notify-send "Rewrite" "$1" || echo "Rewrite: $1" >&2; }
 
 for dep in xdotool xclip curl jq; do
   command -v "$dep" >/dev/null || { note "Missing dependency: $dep"; exit 1; }
@@ -42,28 +42,49 @@ if [ -z "${TEXT//[[:space:]]/}" ]; then
   exit 0
 fi
 
-PROMPT="Rewrite/paraphrase the following text. Preserve the original meaning, tone, and approximate length. Return ONLY the rewritten text with no extra commentary, no quotation marks wrapping it, and no markdown formatting:
+# Keep in sync with windows/rewrite.ahk and macos/gemini-rewrite.lua
+PROMPT="Rewrite the text below in plain, natural English. Follow the ASD-STE100 Simplified Technical English rules:
+- Use short sentences (20 words or fewer). Put one idea in each sentence.
+- Use the active voice and simple verb tenses.
+- Use common, simple words. Use the same word for the same thing every time.
+- Do not use phrasal verbs, idioms, jargon, or semicolons.
+- Remove fluff: filler words, repetition, and marketing words.
+- Correct the grammar, spelling, and punctuation.
+Keep the original meaning and every fact, name, number, and condition. Keep hedges such as may, might, and could. Do not add information.
+Keep the paragraphs, line breaks, and lists of the original. Do not put each sentence on a new line.
+Return only the rewritten text. Do not add comments, quotation marks, or markdown.
 
+Text:
 $TEXT"
 
-BODY="$(jq -n --arg t "$PROMPT" \
-  '{contents:[{parts:[{text:$t}]}],generationConfig:{thinkingConfig:{thinkingBudget:0}}}')"
+BODY="$(jq -n --arg t "$PROMPT" '{contents:[{parts:[{text:$t}]}]}')"
 
-RESP="$(curl -sS --max-time 15 -w '\n%{http_code}' \
-  -H "Content-Type: application/json" -H "x-goog-api-key: $API_KEY" \
-  -d "$BODY" \
-  "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent" 2>/dev/null)"
-STATUS="${RESP##*$'\n'}"
-JSON="${RESP%$'\n'*}"
+# POST a request body; sets STATUS and JSON
+gemini() {
+  local resp
+  resp="$(curl -sS --max-time 15 -w '\n%{http_code}' \
+    -H "Content-Type: application/json" -H "x-goog-api-key: $API_KEY" \
+    -d "$1" \
+    "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent" 2>/dev/null)"
+  STATUS="${resp##*$'\n'}"
+  JSON="${resp%$'\n'*}"
+}
+
+gemini "$(jq '. + {generationConfig:{thinkingConfig:{thinkingBudget:0}}}' <<<"$BODY")"
+# Newer models answer 400 to thinkingBudget 0: retry once without it
+if [ "$STATUS" = 400 ] && [[ "$JSON" != *API_KEY_INVALID* ]]; then
+  gemini "$BODY"
+fi
+[[ "$JSON" == *API_KEY_INVALID* ]] && STATUS=401
 
 restore() { printf '%s' "$SAVED" | xclip -selection clipboard -i; }
 
 case "$STATUS" in
   200) ;;
   401|403) restore; note "Invalid API key (HTTP $STATUS)."; exit 1 ;;
-  429)     restore; note "Rate limit hit (HTTP 429). Try again in a moment."; exit 1 ;;
+  429)     restore; note "Quota or rate limit hit for $MODEL (HTTP 429). Wait, or pick another model."; exit 1 ;;
   000|"")  restore; note "Network error — check your internet connection."; exit 1 ;;
-  *)       restore; note "Gemini API error (HTTP $STATUS)."; exit 1 ;;
+  *)       restore; note "Gemini API error (HTTP $STATUS): $(jq -r '.error.message // empty' <<<"$JSON" 2>/dev/null | cut -c1-150)"; exit 1 ;;
 esac
 
 OUT="$(printf '%s' "$JSON" | jq -r '.candidates[0].content.parts[0].text // empty')"

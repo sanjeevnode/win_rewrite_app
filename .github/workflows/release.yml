@@ -83,7 +83,7 @@ jobs:
             windows\config.example.ini `
             gemini-rewrite-macos.zip `
             gemini-rewrite-linux.tar.gz `
-            --title "Gemini Rewrite $env:VER" `
+            --title "Rewrite $env:VER" `
             --generate-notes
 
   macos-dmg:
@@ -94,15 +94,15 @@ jobs:
 
       - name: Build installer app and DMG
         run: |
-          osacompile -o "Gemini Rewrite Installer.app" macos/installer.applescript
-          cp macos/gemini-rewrite.lua "Gemini Rewrite Installer.app/Contents/Resources/"
+          osacompile -o "Rewrite Installer.app" macos/installer.applescript
+          cp macos/gemini-rewrite.lua "Rewrite Installer.app/Contents/Resources/"
           # Ad-hoc sign: without any signature, Apple Silicon reports the
           # downloaded app as "damaged" instead of offering to open it
-          codesign --force --deep -s - "Gemini Rewrite Installer.app"
+          codesign --force --deep -s - "Rewrite Installer.app"
           mkdir dmgroot
-          cp -R "Gemini Rewrite Installer.app" dmgroot/
+          cp -R "Rewrite Installer.app" dmgroot/
           cp macos/README.md dmgroot/README.md
-          hdiutil create -volname "Gemini Rewrite" -srcfolder dmgroot -ov -format UDZO gemini-rewrite-macos.dmg
+          hdiutil create -volname "Rewrite" -srcfolder dmgroot -ov -format UDZO gemini-rewrite-macos.dmg
 
       - name: Upload DMG to the release
         env:
