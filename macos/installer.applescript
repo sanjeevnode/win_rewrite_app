@@ -1,4 +1,4 @@
--- Gemini Rewrite — macOS GUI installer (compiled to an app by osacompile in CI)
+-- Rewrite — macOS GUI installer (compiled to an app by osacompile in CI)
 
 on run
 	set luaSource to POSIX path of (path to me) & "Contents/Resources/gemini-rewrite.lua"
@@ -10,7 +10,7 @@ on run
 		set hsInstalled to true
 	end try
 	if not hsInstalled then
-		set choice to button returned of (display dialog "Gemini Rewrite runs on Hammerspoon (free, open source), which is not installed." & return & return & "Install it automatically now?" buttons {"Cancel", "Install Hammerspoon"} default button 2 with icon caution)
+		set choice to button returned of (display dialog "Rewrite runs on Hammerspoon (free, open source), which is not installed." & return & return & "Install it automatically now?" buttons {"Cancel", "Install Hammerspoon"} default button 2 with icon caution)
 		if choice is not "Install Hammerspoon" then return
 		try
 			do shell script "url=$(curl -fsSL https://api.github.com/repos/Hammerspoon/hammerspoon/releases/latest | grep -o 'https://[^\"]*Hammerspoon-[^\"]*\\.zip' | head -1); test -n \"$url\"; tmp=$(mktemp -d); curl -fsSL -o \"$tmp/hs.zip\" \"$url\"; mkdir -p $HOME/Applications; ditto -xk \"$tmp/hs.zip\" $HOME/Applications/; rm -rf \"$tmp\"; test -d $HOME/Applications/Hammerspoon.app"

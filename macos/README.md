@@ -1,4 +1,4 @@
-# Gemini Rewrite — macOS
+# Rewrite — macOS
 
 Select text in any app, press **Ctrl + Alt + Cmd + C**, and the selection is
 rewritten by the Gemini API and pasted back in place. Built on
@@ -30,7 +30,7 @@ clear the download quarantine flag first:
 xattr -d com.apple.quarantine ~/Downloads/gemini-rewrite-macos.dmg
 ```
 
-then open the DMG and double-click **Gemini Rewrite Installer**. If you'd
+then open the DMG and double-click **Rewrite Installer**. If you'd
 rather not touch Terminal at all there is no way around notarization —
 use the one-command install above instead (it's also Terminal, but one
 line).

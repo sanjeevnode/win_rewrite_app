@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gemini Rewrite — Linux (X11) installer
+# Rewrite — Linux (X11) installer
 set -euo pipefail
 
 BIN_DIR="$HOME/.local/bin"

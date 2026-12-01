@@ -1,8 +1,10 @@
-# Gemini Rewrite Tool
+# Rewrite
 
-Select text in **any** app, press a hotkey, and the selection is
-rewritten/paraphrased by the Gemini API and pasted back in place. Your
-original clipboard is restored after each rewrite.
+Select text in **any** app, press a hotkey, and the Gemini API rewrites the
+selection in plain English and pastes it back in place. The prompt follows
+ASD-STE100 Simplified Technical English: short sentences, active voice,
+common words, no fluff. Your original clipboard is restored after each
+rewrite.
 
 | Platform | Implementation | Get it |
 |----------|----------------|--------|
@@ -18,22 +20,23 @@ the system tray with the default hotkey **Ctrl + Win + Alt + C**.
 1. Download **GeminiRewriteSetup.exe** from the
    [latest release](https://github.com/sanjeevnode/win_rewrite_app/releases/latest).
 2. Run it. Enter your Gemini API key (free at
-   https://aistudio.google.com/apikey), pick a default model and rewrite
+   https://aistudio.google.com/apikey), pick a model and rewrite
    hotkey, and choose whether to start on login. The installer checks the
    chosen hotkey for conflicts with other applications live, and warns
-   before installing over a conflicting combo.
+   before installing over a conflicting combo. The model list loads live
+   from your API key, so it always shows every text model that key can use.
 3. Done — the tool installs to `%LocalAppData%\GeminiRewrite` and starts
    immediately. No AutoHotkey installation required.
 
 To change the API key, model, or hotkey later, **click the tray icon** —
-a Settings window opens. The tray right-click menu also offers
+a Settings window opens and loads the current model list for your key. The tray right-click menu also offers
 **Restart**, **Uninstall**, and **Exit**.
 
 ## Uninstall
 
 Either of:
 - **Settings > Apps > Installed apps** (or Control Panel > Programs) →
-  **Gemini Rewrite** → Uninstall, or
+  **Rewrite** → Uninstall, or
 - right-click the tray icon → **Uninstall**.
 
 Both stop the app and remove the installed files, settings, startup
@@ -52,9 +55,10 @@ shortcut, and the Apps entry.
    ```
    If the configured hotkey is invalid, the script falls back to
    Ctrl+Win+Alt+C and tells you. If another app has registered the same
-   combo system-wide, you get a tray warning at startup (Gemini Rewrite
+   combo system-wide, you get a tray warning at startup (Rewrite
    intercepts the combo while it runs).
-3. Double-click `rewrite.ahk` to run it.
+3. Double-click `rewrite.ahk` to run it. Keep `common.ahk` and
+   `rewrite.ico` in the same folder.
 
 ## Usage
 
@@ -69,7 +73,7 @@ swap keys without restarting the script.
 ## Start
 
 - Double-click `rewrite.ahk` — it starts silently with only a tray icon
-  (a pencil icon, possibly behind the `^` tray overflow arrow).
+  (a purple pencil icon, possibly behind the `^` tray overflow arrow).
 - Running it again while already active simply restarts it; duplicates are
   prevented (`#SingleInstance Force`).
 
@@ -92,9 +96,10 @@ To undo auto-start, delete that shortcut.
 
 ## Releases / versioning
 
-Releases are built automatically by GitHub Actions: pushing a tag like
-`v1.2.0` compiles `rewrite.exe` and `GeminiRewriteSetup.exe` with Ahk2Exe
-and publishes them as a GitHub release with generated notes.
+GitHub Actions builds a release on every push to `master` that changes
+`windows/`, `macos/`, `linux/` or the workflow. It compiles `rewrite.exe`
+and `GeminiRewriteSetup.exe` with Ahk2Exe, tags the release
+`v1.4.<run number>`, and publishes it with generated notes.
 
 ## Known limitations
 

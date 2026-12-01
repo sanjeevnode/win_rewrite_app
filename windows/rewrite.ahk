@@ -1,33 +1,43 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 Persistent
+;@Ahk2Exe-SetMainIcon %A_ScriptDir%\rewrite.ico
+;@Ahk2Exe-SetDescription Rewrite
+;@Ahk2Exe-SetProductName Rewrite
 
 ; ---------------------------------------------------------------
-; Global Text Rewrite/Paraphrase Tool
-; Hotkey: Ctrl+Win+Alt+C  — rewrites the selected text via Gemini
+; Rewrite: select text anywhere, press the hotkey, and Gemini
+; rewrites it in plain English (ASD-STE100 style) in place.
 ; ---------------------------------------------------------------
+
+#Include common.ahk
 
 CONFIG_FILE := A_ScriptDir "\config.ini"
-DEFAULT_MODEL := "gemini-3.1-flash-lite"
 DEFAULT_HOTKEY := "^#!c"  ; Ctrl+Win+Alt+C
 HTTP_TIMEOUT_S := 15
-UNINST_REG := "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\GeminiRewrite"
-MODELS := ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3-flash"]
-HOTKEYS := Map(
-    "Ctrl + Win + Alt + C", "^#!c",
-    "Ctrl + Alt + R",       "^!r",
-    "Ctrl + Shift + Q",     "^+q",
-    "Win + Shift + Z",      "#+z",
-    "Ctrl + Alt + Space",   "^!Space")
-HOTKEY_LABELS := ["Ctrl + Win + Alt + C", "Ctrl + Alt + R", "Ctrl + Shift + Q", "Win + Shift + Z", "Ctrl + Alt + Space"]
 CURRENT_HOTKEY := ""
+; Keep in sync with macos/gemini-rewrite.lua and linux/gemini-rewrite.sh
+REWRITE_PROMPT := "
+(
+Rewrite the text below in plain, natural English. Follow the ASD-STE100 Simplified Technical English rules:
+- Use short sentences (20 words or fewer). Put one idea in each sentence.
+- Use the active voice and simple verb tenses.
+- Use common, simple words. Use the same word for the same thing every time.
+- Do not use phrasal verbs, idioms, jargon, or semicolons.
+- Remove fluff: filler words, repetition, and marketing words.
+- Correct the grammar, spelling, and punctuation.
+Keep the original meaning and every fact, name, number, and condition. Keep hedges such as may, might, and could. Do not add information.
+Keep the paragraphs, line breaks, and lists of the original. Do not put each sentence on a new line.
+Return only the rewritten text. Do not add comments, quotation marks, or markdown.
+)"
 
 if (A_Args.Length && A_Args[1] = "/uninstall") {
     DoUninstall()
     ExitApp
 }
 
-TraySetIcon("shell32.dll", 172)  ; pencil-ish icon
+if !A_IsCompiled
+    TraySetIcon(A_ScriptDir "\rewrite.ico")  ; the compiled exe uses its embedded icon
 
 ; --- Tray menu: Settings / Restart / Uninstall / Exit ---
 A_TrayMenu.Delete()
@@ -54,21 +64,13 @@ ShowSettings(*) {
         sg.Show()
         return
     }
-    sg := Gui("+AlwaysOnTop", "Gemini Rewrite — Settings")
+    sg := Gui("+AlwaysOnTop", APP_NAME " — Settings")
     sg.SetFont("s10", "Segoe UI")
     sg.AddText(, "Gemini API key:")
     edKey := sg.AddEdit("xm w340", ReadApiKey())
-    sg.AddText("xm y+10", "Model:")
+    sg.AddText("xm y+10", "Model (loaded from your API key):")
     curModel := ReadModel()
-    modelList := MODELS.Clone()
-    idx := 0
-    for i, m in modelList
-        if (m = curModel)
-            idx := i
-    if !idx {
-        modelList.Push(curModel), idx := modelList.Length
-    }
-    ddModel := sg.AddDropDownList("xm w340 Choose" idx, modelList)
+    ddModel := sg.AddDropDownList("xm w340 Choose1", [curModel])
     sg.AddText("xm y+10", "Hotkey:")
     hkList := HOTKEY_LABELS.Clone()
     idx := 0
@@ -85,11 +87,14 @@ ShowSettings(*) {
     btnCancel.OnEvent("Click", (*) => CloseSettings())
     sg.OnEvent("Close", (*) => CloseSettings())
     sg.Show()
+    ; Replace the single entry with every model the key can use (kept as-is if loading fails)
+    FillModels(ddModel, ReadApiKey(), curModel)
+    edKey.OnEvent("LoseFocus", (*) => FillModels(ddModel, Trim(edKey.Value), ddModel.Text))
 
     SaveSettings(*) {
         k := Trim(edKey.Value)
         if (k = "") {
-            MsgBox("API key cannot be empty.", "Gemini Rewrite", "Iconx")
+            MsgBox("API key cannot be empty.", APP_NAME, "Iconx")
             return
         }
         IniWrite(k, CONFIG_FILE, "Gemini", "ApiKey")
@@ -98,7 +103,7 @@ ShowSettings(*) {
         IniWrite(hk, CONFIG_FILE, "Gemini", "Hotkey")
         RegisterRewriteHotkey()
         CloseSettings()
-        Notify("Gemini Rewrite", "Settings saved ✓")
+        Notify("Settings saved ✓")
     }
     CloseSettings() {
         sg.Destroy()
@@ -107,54 +112,50 @@ ShowSettings(*) {
 }
 
 TrayUninstall(*) {
-    res := MsgBox("Uninstall Gemini Rewrite?`n`nThis removes the app, its settings, the startup shortcut, and the Control Panel entry.", "Gemini Rewrite", "YesNo Icon?")
+    res := MsgBox("Uninstall " APP_NAME "?`n`nThis removes the app, its settings, the startup shortcut, and the Control Panel entry.", APP_NAME, "YesNo Icon?")
     if (res = "Yes")
         DoUninstall()
 }
 
 DoUninstall() {
-    global UNINST_REG
     ; Kill any other running instance of the app (not this process)
     myPid := DllCall("GetCurrentProcessId")
     try RunWait('taskkill /f /im rewrite.exe /fi "PID ne ' myPid '"', , "Hide")
-    ; Remove startup shortcut and Control Panel entry
-    lnk := A_Startup "\Gemini Rewrite.lnk"
-    if FileExist(lnk)
+    ; Remove startup shortcuts (current and pre-rename names) and the Control Panel entry
+    for lnk in [STARTUP_LNK, OLD_STARTUP_LNK]
         try FileDelete(lnk)
     try RegDeleteKey(UNINST_REG)
-    ; Delete the install folder after this process exits (an exe can't
-    ; delete itself while running)
-    if A_IsCompiled
-        Run(A_ComSpec ' /c timeout /t 2 /nobreak >nul & rd /s /q "' A_ScriptDir '"', , "Hide")
+    ; Delete the install folder after this process exits (an exe can't delete itself
+    ; while running). Always INSTALL_DIR, never A_ScriptDir: a copy of rewrite.exe
+    ; run from Downloads must not delete the Downloads folder.
+    if DirExist(INSTALL_DIR)
+        Run(A_ComSpec ' /c timeout /t 2 /nobreak >nul & rd /s /q "' INSTALL_DIR '"', , "Hide")
     ExitApp
 }
 
 ReadModel() {
-    global CONFIG_FILE, DEFAULT_MODEL
     m := Trim(IniRead(CONFIG_FILE, "Gemini", "Model", DEFAULT_MODEL))
     return m = "" ? DEFAULT_MODEL : m
 }
 
 ; Read API key at startup (re-read on each use too, so key swaps work live)
 if (ReadApiKey() = "")
-    Notify("Gemini Rewrite", "No API key found. Add it to config.ini under [Gemini] ApiKey=...", "warn")
+    Notify("No API key found. Click the tray icon to add it.", "warn")
 
 ReadApiKey() {
-    global CONFIG_FILE
-    key := IniRead(CONFIG_FILE, "Gemini", "ApiKey", "")
-    key := Trim(key)
+    key := Trim(IniRead(CONFIG_FILE, "Gemini", "ApiKey", ""))
     if (key = "" || key = "YOUR_API_KEY_HERE")
         return ""
     return key
 }
 
-Notify(title, msg, kind := "info") {
+Notify(msg, kind := "info") {
     opts := kind = "error" ? 3 : kind = "warn" ? 2 : 1
-    TrayTip(msg, title, opts + 16)  ; +16 = don't play sound
+    TrayTip(msg, APP_NAME, opts + 16)  ; +16 = don't play sound
 }
 
 RegisterRewriteHotkey() {
-    global CONFIG_FILE, DEFAULT_HOTKEY, CURRENT_HOTKEY
+    global CURRENT_HOTKEY
     hk := Trim(IniRead(CONFIG_FILE, "Gemini", "Hotkey", DEFAULT_HOTKEY))
     if (hk = "")
         hk := DEFAULT_HOTKEY
@@ -163,35 +164,15 @@ RegisterRewriteHotkey() {
     try {
         Hotkey(hk, (*) => RewriteSelection())
     } catch {
-        Notify("Gemini Rewrite", "Invalid hotkey '" hk "' in config.ini — using default Ctrl+Win+Alt+C.", "warn")
+        Notify("Invalid hotkey '" hk "' in config.ini — using default Ctrl+Win+Alt+C.", "warn")
         hk := DEFAULT_HOTKEY
         Hotkey(hk, (*) => RewriteSelection())
     }
     ; Conflict check: is this combo already registered system-wide by another app?
-    if IsHotkeyTakenByOtherApp(hk)
-        Notify("Gemini Rewrite", "Note: " HotkeyToText(hk) " is also registered by another application. Gemini Rewrite will intercept it while running.", "warn")
+    if IsHotkeyTaken(hk)
+        Notify("Note: " HotkeyToText(hk) " is also registered by another application. " APP_NAME " will intercept it while running.", "warn")
     CURRENT_HOTKEY := hk
-    A_IconTip := "Gemini Rewrite (" HotkeyToText(hk) ")"
-}
-
-; Try to register the combo via the Win32 RegisterHotKey API — if that fails,
-; some other application already owns it globally.
-IsHotkeyTakenByOtherApp(hk) {
-    mods := 0
-    key := hk
-    while InStr("^!+#", SubStr(key, 1, 1)) {
-        c := SubStr(key, 1, 1)
-        mods |= (c = "^") ? 0x2 : (c = "!") ? 0x1 : (c = "+") ? 0x4 : 0x8
-        key := SubStr(key, 2)
-    }
-    vk := GetKeyVK(key)
-    if (!vk || !mods)
-        return false
-    if DllCall("RegisterHotKey", "ptr", 0, "int", 0xB33F, "uint", mods, "uint", vk) {
-        DllCall("UnregisterHotKey", "ptr", 0, "int", 0xB33F)
-        return false
-    }
-    return true
+    A_IconTip := APP_NAME " (" HotkeyToText(hk) ")"
 }
 
 HotkeyToText(hk) {
@@ -208,7 +189,7 @@ HotkeyToText(hk) {
 RewriteSelection(*) {
     apiKey := ReadApiKey()
     if (apiKey = "") {
-        Notify("Gemini Rewrite", "Missing API key. Edit config.ini and add your Gemini API key.", "warn")
+        Notify("Missing API key. Click the tray icon to add your Gemini API key.", "warn")
         return
     }
 
@@ -220,31 +201,31 @@ RewriteSelection(*) {
     Send("^c")
     if !ClipWait(1.5) {
         A_Clipboard := savedClip
-        Notify("Gemini Rewrite", "No text selected.", "warn")
+        Notify("No text selected.", "warn")
         return
     }
 
     text := A_Clipboard
     if (Trim(text) = "") {
         A_Clipboard := savedClip
-        Notify("Gemini Rewrite", "Clipboard doesn't contain text.", "warn")
+        Notify("Clipboard doesn't contain text.", "warn")
         return
     }
 
-    Notify("Gemini Rewrite", "Rewriting…")
+    Notify("Rewriting…")
 
     try {
         rewritten := CallGemini(apiKey, text)
     } catch Error as e {
         A_Clipboard := savedClip
-        Notify("Gemini Rewrite", e.Message, "error")
+        Notify(e.Message, "error")
         return
     }
 
     rewritten := Sanitize(rewritten)
     if (rewritten = "") {
         A_Clipboard := savedClip
-        Notify("Gemini Rewrite", "Empty response from Gemini.", "error")
+        Notify("Empty response from Gemini.", "error")
         return
     }
 
@@ -252,49 +233,57 @@ RewriteSelection(*) {
     A_Clipboard := rewritten
     if !ClipWait(1.5) {
         A_Clipboard := savedClip
-        Notify("Gemini Rewrite", "Failed to set clipboard.", "error")
+        Notify("Failed to set clipboard.", "error")
         return
     }
     Send("^v")
 
     ; 4. Restore original clipboard after paste completes
     SetTimer(() => (A_Clipboard := savedClip), -600)
-    Notify("Gemini Rewrite", "Rewritten ✓")
+    Notify("Rewritten ✓")
 }
 
 CallGemini(apiKey, text) {
-    global HTTP_TIMEOUT_S
-    url := "https://generativelanguage.googleapis.com/v1beta/models/" ReadModel() ":generateContent"
+    static noThinking := Map()  ; models that reject thinkingBudget 0 (newer ones accept only thinkingLevel)
+    model := ReadModel()
+    req := '{"contents":[{"parts":[{"text":' JsonStr(REWRITE_PROMPT "`n`nText:`n" text) '}]}]'
+    if !noThinking.Has(model) {
+        whr := GeminiPost(apiKey, model, req ',"generationConfig":{"thinkingConfig":{"thinkingBudget":0}}}')
+        ; A 400 that is not a key error means the model rejects the budget: remember it, retry without
+        if (whr.Status = 400 && !InStr(whr.ResponseText, "API_KEY_INVALID"))
+            noThinking[model] := true
+    }
+    if noThinking.Has(model)
+        whr := GeminiPost(apiKey, model, req "}")
 
-    prompt := "Rewrite the following text into clear, simple, and natural English. Correct all grammar, spelling, punctuation, and sentence structure while preserving the original meaning, intent, and tone. Replace complex or uncommon words with easy-to-understand alternatives whenever possible. Make the text fluent, readable, and conversational without adding, removing, or changing any information. Return ONLY the rewritten text with no extra commentary, quotation marks, or markdown formatting.:`n`n" text
-    body := '{"contents":[{"parts":[{"text":' JsonStr(prompt) '}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":0}}}'
+    status := whr.Status
+    resp := whr.ResponseText
+    if (status = 401 || status = 403 || InStr(resp, "API_KEY_INVALID"))
+        throw Error("Invalid API key (HTTP " status "). Check Settings.")
+    if (status = 429)
+        throw Error("Quota or rate limit hit for " model " (HTTP 429). Wait, or pick another model in Settings.")
+    if (status != 200)
+        throw Error("Gemini API error (HTTP " status "): " SubStr(ExtractText(resp, "message"), 1, 150))
 
+    out := ExtractText(resp)
+    if (out = "")
+        throw Error("Couldn't parse Gemini response.")
+    return out
+}
+
+GeminiPost(apiKey, model, body) {
     whr := ComObject("WinHttp.WinHttpRequest.5.1")
     t := HTTP_TIMEOUT_S * 1000
     whr.SetTimeouts(t, t, t, t)
     try {
-        whr.Open("POST", url, false)
+        whr.Open("POST", API_BASE "/" model ":generateContent", false)
         whr.SetRequestHeader("Content-Type", "application/json")
         whr.SetRequestHeader("x-goog-api-key", apiKey)
         whr.Send(body)
     } catch Error as e {
         throw Error("Network error or timeout — check your internet connection. (" e.Message ")")
     }
-
-    status := whr.Status
-    resp := whr.ResponseText
-    if (status = 401 || status = 403)
-        throw Error("Invalid API key (HTTP " status "). Check config.ini.")
-    if (status = 429)
-        throw Error("Rate limit hit (HTTP 429). Try again in a moment.")
-    if (status != 200)
-        throw Error("Gemini API error (HTTP " status ").")
-
-    ; Extract candidates[0].content.parts[0].text from the JSON response
-    out := ExtractText(resp)
-    if (out = "")
-        throw Error("Couldn't parse Gemini response.")
-    return out
+    return whr
 }
 
 ; Minimal JSON string encoder
@@ -312,11 +301,10 @@ JsonStr(s) {
     return '"' out '"'
 }
 
-; Extract the first "text" field value from Gemini's JSON response,
-; then JSON-unescape it.
-ExtractText(json) {
-    ; Find `"text":` then the string that follows
-    pos := RegExMatch(json, 's)"text"\s*:\s*"((?:[^"\\]|\\.)*)"', &m)
+; Extract the first string value of `key` from a JSON response, then JSON-unescape it.
+; "text" holds the rewrite in a 200 reply; "message" holds the reason in an error reply.
+ExtractText(json, key := "text") {
+    pos := RegExMatch(json, 's)"' key '"\s*:\s*"((?:[^"\\]|\\.)*)"', &m)
     if !pos
         return ""
     s := m[1]

@@ -1,4 +1,4 @@
-# Gemini Rewrite — Linux (X11)
+# Rewrite — Linux (X11)
 
 Select text in any app, press your chosen hotkey, and the selection is
 rewritten by the Gemini API and pasted back in place.

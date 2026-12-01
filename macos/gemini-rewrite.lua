@@ -1,4 +1,4 @@
--- Gemini Rewrite for macOS (Hammerspoon)
+-- Rewrite for macOS (Hammerspoon)
 -- Select text anywhere, press Ctrl+Alt+Cmd+C, and the selection is
 -- rewritten by the Gemini API and pasted back in place.
 --
@@ -20,8 +20,24 @@ local function readConfig()
   return cfg
 end
 
+-- Keep in sync with windows/rewrite.ahk and linux/gemini-rewrite.sh
+local PROMPT = [[
+Rewrite the text below in plain, natural English. Follow the ASD-STE100 Simplified Technical English rules:
+- Use short sentences (20 words or fewer). Put one idea in each sentence.
+- Use the active voice and simple verb tenses.
+- Use common, simple words. Use the same word for the same thing every time.
+- Do not use phrasal verbs, idioms, jargon, or semicolons.
+- Remove fluff: filler words, repetition, and marketing words.
+- Correct the grammar, spelling, and punctuation.
+Keep the original meaning and every fact, name, number, and condition. Keep hedges such as may, might, and could. Do not add information.
+Keep the paragraphs, line breaks, and lists of the original. Do not put each sentence on a new line.
+Return only the rewritten text. Do not add comments, quotation marks, or markdown.
+
+Text:
+]]
+
 local function notify(msg)
-  hs.notify.new({ title = "Gemini Rewrite", informativeText = msg }):send()
+  hs.notify.new({ title = "Rewrite", informativeText = msg }):send()
 end
 
 -- Strip markdown code fences and one pair of wrapping quotes
@@ -36,20 +52,22 @@ local function sanitize(s)
   return s
 end
 
-local function callGemini(cfg, text, onDone, onError)
+local function callGemini(cfg, text, onDone, onError, noThinking)
   local url = "https://generativelanguage.googleapis.com/v1beta/models/"
       .. cfg.model .. ":generateContent"
-  local prompt = "Rewrite/paraphrase the following text. Preserve the original "
-      .. "meaning, tone, and approximate length. Return ONLY the rewritten text "
-      .. "with no extra commentary, no quotation marks wrapping it, and no "
-      .. "markdown formatting:\n\n" .. text
-  local body = hs.json.encode({
-    contents = { { parts = { { text = prompt } } } },
-    generationConfig = { thinkingConfig = { thinkingBudget = 0 } },
-  })
-  hs.http.asyncPost(url, body,
+  local req = { contents = { { parts = { { text = PROMPT .. text } } } } }
+  if not noThinking then
+    req.generationConfig = { thinkingConfig = { thinkingBudget = 0 } }
+  end
+  hs.http.asyncPost(url, hs.json.encode(req),
     { ["Content-Type"] = "application/json", ["x-goog-api-key"] = cfg.apiKey },
     function(status, respBody)
+      respBody = respBody or ""
+      local badKey = respBody:find("API_KEY_INVALID", 1, true)
+      -- Newer models answer 400 to thinkingBudget 0: retry once without it
+      if status == 400 and not noThinking and not badKey then
+        return callGemini(cfg, text, onDone, onError, true)
+      end
       if status == 200 then
         local ok, resp = pcall(hs.json.decode, respBody)
         local out = ok and resp and resp.candidates and resp.candidates[1]
@@ -58,14 +76,16 @@ local function callGemini(cfg, text, onDone, onError)
             and resp.candidates[1].content.parts[1].text
         if out and out ~= "" then onDone(sanitize(out))
         else onError("Couldn't parse Gemini response.") end
-      elseif status == 401 or status == 403 then
+      elseif status == 401 or status == 403 or badKey then
         onError("Invalid API key (HTTP " .. status .. ").")
       elseif status == 429 then
-        onError("Rate limit hit (HTTP 429). Try again in a moment.")
+        onError("Quota or rate limit hit for " .. cfg.model .. " (HTTP 429). Wait, or pick another model.")
       elseif status <= 0 then
         onError("Network error — check your internet connection.")
       else
-        onError("Gemini API error (HTTP " .. status .. ").")
+        local ok, e = pcall(hs.json.decode, respBody)
+        local reason = ok and e and e.error and e.error.message or ""
+        onError("Gemini API error (HTTP " .. status .. "): " .. reason:sub(1, 150))
       end
     end)
 end
@@ -112,7 +132,7 @@ end
 function M.start()
   local cfg = readConfig()
   M.hotkey = hs.hotkey.bind(cfg.hotkeyMods, cfg.hotkeyKey, rewriteSelection)
-  print("Gemini Rewrite loaded: " .. table.concat(cfg.hotkeyMods, "+")
+  print("Rewrite loaded: " .. table.concat(cfg.hotkeyMods, "+")
       .. "+" .. cfg.hotkeyKey)
 end
 
