@@ -1,7 +1,7 @@
 -- Rewrite — macOS GUI installer (compiled to an app by osacompile in CI)
 
 on run
-	set luaSource to POSIX path of (path to me) & "Contents/Resources/gemini-rewrite.lua"
+	set luaSource to POSIX path of (path to me) & "Contents/Resources/rewrite.lua"
 
 	-- Hammerspoon is required
 	set hsInstalled to false
@@ -30,10 +30,12 @@ on run
 	end if
 
 	-- Install script + config + init.lua hook
-	do shell script "mkdir -p $HOME/.hammerspoon && cp " & quoted form of luaSource & " $HOME/.hammerspoon/gemini-rewrite.lua"
+	do shell script "mkdir -p $HOME/.hammerspoon && cp " & quoted form of luaSource & " $HOME/.hammerspoon/rewrite.lua"
+	-- Remove an install from before the rename (old module, old config, old init.lua line)
+	do shell script "cd $HOME/.hammerspoon && rm -f gemini-rewrite.lua gemini-rewrite-config.json && if [ -f init.lua ]; then { grep -vF 'require(\"gemini-rewrite\").start()' init.lua || true; } > init.lua.tmp && mv init.lua.tmp init.lua; fi"
 	set cfg to "{\"apiKey\": \"" & apiKey & "\", \"model\": \"gemini-3.1-flash-lite\", \"hotkeyMods\": [\"ctrl\", \"alt\", \"cmd\"], \"hotkeyKey\": \"c\"}"
-	do shell script "printf '%s' " & quoted form of cfg & " > $HOME/.hammerspoon/gemini-rewrite-config.json"
-	do shell script "touch $HOME/.hammerspoon/init.lua; grep -qF 'require(\"gemini-rewrite\").start()' $HOME/.hammerspoon/init.lua || printf '\\nrequire(\"gemini-rewrite\").start()\\n' >> $HOME/.hammerspoon/init.lua"
+	do shell script "printf '%s' " & quoted form of cfg & " > $HOME/.hammerspoon/rewrite-config.json"
+	do shell script "touch $HOME/.hammerspoon/init.lua; grep -qF 'require(\"rewrite\").start()' $HOME/.hammerspoon/init.lua || printf '\\nrequire(\"rewrite\").start()\\n' >> $HOME/.hammerspoon/init.lua"
 
 	-- Launch/reload Hammerspoon
 	do shell script "open -a Hammerspoon"

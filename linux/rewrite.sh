@@ -5,10 +5,10 @@
 # selection, rewrites it via the Gemini API, and pastes it back in place.
 #
 # Requires: xdotool, xclip, curl, jq, libnotify (notify-send)
-# Config:   ~/.config/gemini-rewrite/config
+# Config:   ~/.config/rewrite/config
 set -uo pipefail
 
-CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/gemini-rewrite/config"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/rewrite/config"
 DEFAULT_MODEL="gemini-3.1-flash-lite"
 
 note() { command -v notify-send >/dev/null && notify-send "Rewrite" "$1" || echo "Rewrite: $1" >&2; }
@@ -42,7 +42,7 @@ if [ -z "${TEXT//[[:space:]]/}" ]; then
   exit 0
 fi
 
-# Keep in sync with windows/rewrite.ahk and macos/gemini-rewrite.lua
+# Keep in sync with windows/rewrite.ahk and macos/rewrite.lua
 PROMPT="Rewrite the text below in plain, natural English. Follow the ASD-STE100 Simplified Technical English rules:
 - Use short sentences (20 words or fewer). Put one idea in each sentence.
 - Use the active voice and simple verb tenses.
