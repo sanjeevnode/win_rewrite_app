@@ -5,7 +5,7 @@
 set -euo pipefail
 
 HS_DIR="$HOME/.hammerspoon"
-CONFIG="$HS_DIR/gemini-rewrite-config.json"
+CONFIG="$HS_DIR/rewrite-config.json"
 RAW_BASE="https://raw.githubusercontent.com/sanjeevnode/win_rewrite_app/master/macos"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2>/dev/null && pwd || echo "")"
 
@@ -27,12 +27,24 @@ if [ ! -d "/Applications/Hammerspoon.app" ] && [ ! -d "$HOME/Applications/Hammer
   echo "Hammerspoon installed to ~/Applications."
 fi
 
-# --- Rewrite module: use local copy or fetch from the repo ---
 mkdir -p "$HS_DIR"
-if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/gemini-rewrite.lua" ]; then
-  cp "$SCRIPT_DIR/gemini-rewrite.lua" "$HS_DIR/gemini-rewrite.lua"
+
+# --- Migrate an install from before the rename to "Rewrite" ---
+OLD_REQUIRE='require("gemini-rewrite").start()'
+if [ -f "$HS_DIR/gemini-rewrite-config.json" ] && [ ! -f "$CONFIG" ]; then
+  mv "$HS_DIR/gemini-rewrite-config.json" "$CONFIG"
+fi
+rm -f "$HS_DIR/gemini-rewrite-config.json" "$HS_DIR/gemini-rewrite.lua"
+if [ -f "$HS_DIR/init.lua" ] && grep -qF "$OLD_REQUIRE" "$HS_DIR/init.lua"; then
+  { grep -vF "$OLD_REQUIRE" "$HS_DIR/init.lua" || true; } > "$HS_DIR/init.lua.tmp"
+  mv "$HS_DIR/init.lua.tmp" "$HS_DIR/init.lua"
+fi
+
+# --- Rewrite module: use local copy or fetch from the repo ---
+if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/rewrite.lua" ]; then
+  cp "$SCRIPT_DIR/rewrite.lua" "$HS_DIR/rewrite.lua"
 else
-  curl -fsSL -o "$HS_DIR/gemini-rewrite.lua" "$RAW_BASE/gemini-rewrite.lua"
+  curl -fsSL -o "$HS_DIR/rewrite.lua" "$RAW_BASE/rewrite.lua"
 fi
 
 # --- Config ---
@@ -62,7 +74,7 @@ fi
 
 # --- Wire into init.lua ---
 INIT="$HS_DIR/init.lua"
-REQUIRE_LINE='require("gemini-rewrite").start()'
+REQUIRE_LINE='require("rewrite").start()'
 touch "$INIT"
 if ! grep -qF "$REQUIRE_LINE" "$INIT"; then
   printf '\n%s\n' "$REQUIRE_LINE" >> "$INIT"

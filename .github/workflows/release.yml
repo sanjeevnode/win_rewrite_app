@@ -21,9 +21,9 @@ jobs:
       - name: Lint shell and Lua sources
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q shellcheck lua5.4
-          bash -n linux/gemini-rewrite.sh linux/install.sh macos/install.sh
-          shellcheck linux/gemini-rewrite.sh linux/install.sh macos/install.sh
-          luac5.4 -p macos/gemini-rewrite.lua
+          bash -n linux/rewrite.sh linux/install.sh macos/install.sh
+          shellcheck linux/rewrite.sh linux/install.sh macos/install.sh
+          luac5.4 -p macos/rewrite.lua
 
   build-release:
     needs: lint-unix
@@ -63,14 +63,14 @@ jobs:
           if (-not (Test-Path windows\rewrite.exe)) { throw "rewrite.exe compilation failed" }
           # installer embeds rewrite.exe via FileInstall (must be in same dir)
           # Ahk2Exe resolves a relative /out against the script's directory
-          & $ahk2exe /silent verbose /in windows\installer.ahk /out GeminiRewriteSetup.exe /base $base | Out-String
-          if (-not (Test-Path windows\GeminiRewriteSetup.exe)) { throw "setup compilation failed" }
+          & $ahk2exe /silent verbose /in windows\installer.ahk /out RewriteSetup.exe /base $base | Out-String
+          if (-not (Test-Path windows\RewriteSetup.exe)) { throw "setup compilation failed" }
 
       - name: Package macOS and Linux versions
         shell: pwsh
         run: |
-          Compress-Archive -Path macos\* -DestinationPath gemini-rewrite-macos.zip
-          tar -czf gemini-rewrite-linux.tar.gz -C linux gemini-rewrite.sh install.sh README.md
+          Compress-Archive -Path macos\* -DestinationPath rewrite-macos.zip
+          tar -czf rewrite-linux.tar.gz -C linux rewrite.sh install.sh README.md
 
       - name: Create GitHub release
         shell: pwsh
@@ -78,11 +78,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create $env:VER `
-            windows\GeminiRewriteSetup.exe `
+            windows\RewriteSetup.exe `
             windows\rewrite.exe `
             windows\config.example.ini `
-            gemini-rewrite-macos.zip `
-            gemini-rewrite-linux.tar.gz `
+            rewrite-macos.zip `
+            rewrite-linux.tar.gz `
             --title "Rewrite $env:VER" `
             --generate-notes
 
@@ -95,16 +95,16 @@ jobs:
       - name: Build installer app and DMG
         run: |
           osacompile -o "Rewrite Installer.app" macos/installer.applescript
-          cp macos/gemini-rewrite.lua "Rewrite Installer.app/Contents/Resources/"
+          cp macos/rewrite.lua "Rewrite Installer.app/Contents/Resources/"
           # Ad-hoc sign: without any signature, Apple Silicon reports the
           # downloaded app as "damaged" instead of offering to open it
           codesign --force --deep -s - "Rewrite Installer.app"
           mkdir dmgroot
           cp -R "Rewrite Installer.app" dmgroot/
           cp macos/README.md dmgroot/README.md
-          hdiutil create -volname "Rewrite" -srcfolder dmgroot -ov -format UDZO gemini-rewrite-macos.dmg
+          hdiutil create -volname "Rewrite" -srcfolder dmgroot -ov -format UDZO rewrite-macos.dmg
 
       - name: Upload DMG to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ needs.build-release.outputs.ver }}" gemini-rewrite-macos.dmg --clobber
+        run: gh release upload "${{ needs.build-release.outputs.ver }}" rewrite-macos.dmg --clobber

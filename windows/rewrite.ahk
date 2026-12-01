@@ -16,7 +16,7 @@ CONFIG_FILE := A_ScriptDir "\config.ini"
 DEFAULT_HOTKEY := "^#!c"  ; Ctrl+Win+Alt+C
 HTTP_TIMEOUT_S := 15
 CURRENT_HOTKEY := ""
-; Keep in sync with macos/gemini-rewrite.lua and linux/gemini-rewrite.sh
+; Keep in sync with macos/rewrite.lua and linux/rewrite.sh
 REWRITE_PROMPT := "
 (
 Rewrite the text below in plain, natural English. Follow the ASD-STE100 Simplified Technical English rules:
@@ -121,10 +121,10 @@ DoUninstall() {
     ; Kill any other running instance of the app (not this process)
     myPid := DllCall("GetCurrentProcessId")
     try RunWait('taskkill /f /im rewrite.exe /fi "PID ne ' myPid '"', , "Hide")
-    ; Remove startup shortcuts (current and pre-rename names) and the Control Panel entry
-    for lnk in [STARTUP_LNK, OLD_STARTUP_LNK]
-        try FileDelete(lnk)
+    ; Remove the startup shortcut, the Control Panel entry, and any pre-rename install
+    try FileDelete(STARTUP_LNK)
     try RegDeleteKey(UNINST_REG)
+    RemoveOldInstall()
     ; Delete the install folder after this process exits (an exe can't delete itself
     ; while running). Always INSTALL_DIR, never A_ScriptDir: a copy of rewrite.exe
     ; run from Downloads must not delete the Downloads folder.

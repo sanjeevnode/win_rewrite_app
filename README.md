@@ -8,16 +8,16 @@ rewrite.
 
 | Platform | Implementation | Get it |
 |----------|----------------|--------|
-| **Windows** | AutoHotkey v2 (compiled, no dependencies), source in [windows/](windows/) | `GeminiRewriteSetup.exe` from the [latest release](https://github.com/sanjeevnode/win_rewrite_app/releases/latest) — see below |
+| **Windows** | AutoHotkey v2 (compiled, no dependencies), source in [windows/](windows/) | `RewriteSetup.exe` from the [latest release](https://github.com/sanjeevnode/win_rewrite_app/releases/latest) — see below |
 | **macOS** | [Hammerspoon](https://www.hammerspoon.org/) (Lua) | One-line Terminal install (see [macos/README.md](macos/README.md)); DMG also available but needs a quarantine workaround (unsigned) |
-| **Linux (X11)** | bash + xdotool/xclip | `gemini-rewrite-linux.tar.gz` from the release, or [linux/](linux/) — see [linux/README.md](linux/README.md) |
+| **Linux (X11)** | bash + xdotool/xclip | `rewrite-linux.tar.gz` from the release, or [linux/](linux/) — see [linux/README.md](linux/README.md) |
 
 The rest of this README covers the **Windows** version. It runs silently in
 the system tray with the default hotkey **Ctrl + Win + Alt + C**.
 
 ## Install (recommended)
 
-1. Download **GeminiRewriteSetup.exe** from the
+1. Download **RewriteSetup.exe** from the
    [latest release](https://github.com/sanjeevnode/win_rewrite_app/releases/latest).
 2. Run it. Enter your Gemini API key (free at
    https://aistudio.google.com/apikey), pick a model and rewrite
@@ -25,7 +25,7 @@ the system tray with the default hotkey **Ctrl + Win + Alt + C**.
    chosen hotkey for conflicts with other applications live, and warns
    before installing over a conflicting combo. The model list loads live
    from your API key, so it always shows every text model that key can use.
-3. Done — the tool installs to `%LocalAppData%\GeminiRewrite` and starts
+3. Done — the tool installs to `%LocalAppData%\Rewrite` and starts
    immediately. No AutoHotkey installation required.
 
 To change the API key, model, or hotkey later, **click the tray icon** —
@@ -98,7 +98,7 @@ To undo auto-start, delete that shortcut.
 
 GitHub Actions builds a release on every push to `master` that changes
 `windows/`, `macos/`, `linux/` or the workflow. It compiles `rewrite.exe`
-and `GeminiRewriteSetup.exe` with Ahk2Exe, tags the release
+and `RewriteSetup.exe` with Ahk2Exe, tags the release
 `v1.4.<run number>`, and publishes it with generated notes.
 
 ## Known limitations

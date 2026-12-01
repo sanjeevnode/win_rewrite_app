@@ -2,13 +2,13 @@
 -- Select text anywhere, press Ctrl+Alt+Cmd+C, and the selection is
 -- rewritten by the Gemini API and pasted back in place.
 --
--- Config: ~/.hammerspoon/gemini-rewrite-config.json
+-- Config: ~/.hammerspoon/rewrite-config.json
 --   { "apiKey": "...", "model": "gemini-3.1-flash-lite",
 --     "hotkeyMods": ["ctrl","alt","cmd"], "hotkeyKey": "c" }
 
 local M = {}
 
-local CONFIG_PATH = os.getenv("HOME") .. "/.hammerspoon/gemini-rewrite-config.json"
+local CONFIG_PATH = os.getenv("HOME") .. "/.hammerspoon/rewrite-config.json"
 local DEFAULT_MODEL = "gemini-3.1-flash-lite"
 local HTTP_TIMEOUT = 15
 
@@ -20,7 +20,7 @@ local function readConfig()
   return cfg
 end
 
--- Keep in sync with windows/rewrite.ahk and linux/gemini-rewrite.sh
+-- Keep in sync with windows/rewrite.ahk and linux/rewrite.sh
 local PROMPT = [[
 Rewrite the text below in plain, natural English. Follow the ASD-STE100 Simplified Technical English rules:
 - Use short sentences (20 words or fewer). Put one idea in each sentence.

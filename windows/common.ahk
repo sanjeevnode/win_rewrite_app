@@ -1,10 +1,12 @@
 ; Shared by rewrite.ahk and installer.ahk (Ahk2Exe inlines #Include at compile time)
 
 APP_NAME := "Rewrite"
-; Folder and registry names keep the old "GeminiRewrite" id so upgrades find existing installs
-INSTALL_DIR := EnvGet("LOCALAPPDATA") "\GeminiRewrite"
-UNINST_REG := "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\GeminiRewrite"
+INSTALL_DIR := EnvGet("LOCALAPPDATA") "\Rewrite"
+UNINST_REG := "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Rewrite"
 STARTUP_LNK := A_Startup "\Rewrite.lnk"
+; Names used before the rename to "Rewrite". RemoveOldInstall() deletes them.
+OLD_INSTALL_DIR := EnvGet("LOCALAPPDATA") "\GeminiRewrite"
+OLD_UNINST_REG := "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\GeminiRewrite"
 OLD_STARTUP_LNK := A_Startup "\Gemini Rewrite.lnk"
 API_BASE := "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_MODEL := "gemini-3.1-flash-lite"
@@ -16,6 +18,14 @@ HOTKEYS := Map(
     "Win + Shift + Z",      "#+z",
     "Ctrl + Alt + Space",   "^!Space")
 HOTKEY_LABELS := ["Ctrl + Win + Alt + C", "Ctrl + Alt + R", "Ctrl + Shift + Q", "Win + Shift + Z", "Ctrl + Alt + Space"]
+
+; Delete what an install from before the rename left: folder, Apps entry, startup shortcut.
+; Call it only after rewrite.exe is stopped, or the folder stays locked.
+RemoveOldInstall() {
+    try FileDelete(OLD_STARTUP_LNK)
+    try RegDeleteKey(OLD_UNINST_REG)
+    try DirDelete(OLD_INSTALL_DIR, true)
+}
 
 ; Probe via Win32 RegisterHotKey: failure means another app owns the combo.
 IsHotkeyTaken(hk) {

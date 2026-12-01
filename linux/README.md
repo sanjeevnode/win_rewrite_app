@@ -14,18 +14,18 @@ sudo apt install xdotool xclip curl jq libnotify-bin
 
 The installer prompts for your Gemini API key (free at
 https://aistudio.google.com/apikey), installs the script to
-`~/.local/bin/gemini-rewrite`, and writes the config.
+`~/.local/bin/rewrite`, and writes the config.
 
-**Final step:** bind the command `~/.local/bin/gemini-rewrite` to a global
+**Final step:** bind the command `~/.local/bin/rewrite` to a global
 hotkey (e.g. Ctrl+Alt+C) in your desktop environment:
 
 - **GNOME:** Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts
 - **KDE:** System Settings → Shortcuts → Custom Shortcuts
-- **i3:** `bindsym $mod+ctrl+c exec ~/.local/bin/gemini-rewrite`
+- **i3:** `bindsym $mod+ctrl+c exec ~/.local/bin/rewrite`
 
 ## Configure
 
-Edit `~/.config/gemini-rewrite/config`:
+Edit `~/.config/rewrite/config`:
 
 ```sh
 API_KEY=YOUR_API_KEY_HERE
@@ -43,5 +43,5 @@ running apps under XWayland) but are not wired up here.
 
 ## Uninstall
 
-Delete `~/.local/bin/gemini-rewrite` and `~/.config/gemini-rewrite/`, and
+Delete `~/.local/bin/rewrite` and `~/.config/rewrite/`, and
 remove the hotkey binding from your desktop settings.

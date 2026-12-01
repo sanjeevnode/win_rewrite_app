@@ -8,7 +8,7 @@
 ; Rewrite — Setup
 ; Compiled with Ahk2Exe; embeds rewrite.exe via FileInstall.
 ; Prompts for the Gemini API key, model and hotkey, installs to
-; %LocalAppData%\GeminiRewrite, optional auto-start, launches app.
+; %LocalAppData%\Rewrite, optional auto-start, launches app.
 ; ---------------------------------------------------------------
 
 #Include common.ahk
@@ -83,12 +83,13 @@ DoInstall(*) {
         DirCreate(INSTALL_DIR)
         ; Stop a running instance so the exe can be overwritten
         try RunWait('taskkill /f /im rewrite.exe', , "Hide")
+        Sleep(500)          ; let Windows release the killed exe's file locks
+        RemoveOldInstall()  ; an install from before the rename to "Rewrite"
         FileInstall("rewrite.exe", INSTALL_DIR "\rewrite.exe", 1)
         IniWrite(key, INSTALL_DIR "\config.ini", "Gemini", "ApiKey")
         IniWrite(ddModel.Text, INSTALL_DIR "\config.ini", "Gemini", "Model")
         IniWrite(HOTKEYS[ddHotkey.Text], INSTALL_DIR "\config.ini", "Gemini", "Hotkey")
 
-        try FileDelete(OLD_STARTUP_LNK)  ; shortcut name used before the rename
         if cbStart.Value
             FileCreateShortcut(INSTALL_DIR "\rewrite.exe", STARTUP_LNK, INSTALL_DIR)
         else if FileExist(STARTUP_LNK)

@@ -20,14 +20,14 @@ Cmd+C/Cmd+V) and choose **Reload Config** from its menu-bar icon.
 
 ## Install (DMG)
 
-A `gemini-rewrite-macos.dmg` with a double-click installer app ships with
+A `rewrite-macos.dmg` with a double-click installer app ships with
 each [release](https://github.com/sanjeevnode/win_rewrite_app/releases/latest),
 but because it is not notarized with Apple, modern macOS (Sequoia and
 later) refuses to open it, claiming the app is "damaged". To use it anyway,
 clear the download quarantine flag first:
 
 ```sh
-xattr -d com.apple.quarantine ~/Downloads/gemini-rewrite-macos.dmg
+xattr -d com.apple.quarantine ~/Downloads/rewrite-macos.dmg
 ```
 
 then open the DMG and double-click **Rewrite Installer**. If you'd
@@ -37,7 +37,7 @@ line).
 
 ## Configure
 
-Edit `~/.hammerspoon/gemini-rewrite-config.json`:
+Edit `~/.hammerspoon/rewrite-config.json`:
 
 ```json
 {
@@ -53,6 +53,6 @@ After editing, reload the Hammerspoon config. Valid modifier names:
 
 ## Uninstall
 
-Remove the `require("gemini-rewrite").start()` line from
-`~/.hammerspoon/init.lua` and delete `~/.hammerspoon/gemini-rewrite.lua`
+Remove the `require("rewrite").start()` line from
+`~/.hammerspoon/init.lua` and delete `~/.hammerspoon/rewrite.lua`
 and the config file, then reload Hammerspoon.
