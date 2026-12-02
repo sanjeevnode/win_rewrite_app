@@ -79,7 +79,6 @@ jobs:
         run: |
           gh release create $env:VER `
             windows\RewriteSetup.exe `
-            windows\rewrite.exe `
             windows\config.example.ini `
             rewrite-macos.zip `
             rewrite-linux.tar.gz `

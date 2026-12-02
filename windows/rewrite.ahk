@@ -122,7 +122,7 @@ DoUninstall() {
     myPid := DllCall("GetCurrentProcessId")
     try RunWait('taskkill /f /im rewrite.exe /fi "PID ne ' myPid '"', , "Hide")
     ; Remove the startup shortcut, the Control Panel entry, and any pre-rename install
-    try FileDelete(STARTUP_LNK)
+    DeleteStartupShortcut(STARTUP_LNK)
     try RegDeleteKey(UNINST_REG)
     RemoveOldInstall()
     ; Delete the install folder after this process exits (an exe can't delete itself
