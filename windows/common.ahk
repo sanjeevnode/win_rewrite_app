@@ -19,10 +19,17 @@ HOTKEYS := Map(
     "Ctrl + Alt + Space",   "^!Space")
 HOTKEY_LABELS := ["Ctrl + Win + Alt + C", "Ctrl + Alt + R", "Ctrl + Shift + Q", "Win + Shift + Z", "Ctrl + Alt + Space"]
 
+; Delete a startup shortcut and the enable/disable record Windows keeps for it
+DeleteStartupShortcut(lnk) {
+    try FileDelete(lnk)
+    SplitPath(lnk, &name)
+    try RegDelete("HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder", name)
+}
+
 ; Delete what an install from before the rename left: folder, Apps entry, startup shortcut.
 ; Call it only after rewrite.exe is stopped, or the folder stays locked.
 RemoveOldInstall() {
-    try FileDelete(OLD_STARTUP_LNK)
+    DeleteStartupShortcut(OLD_STARTUP_LNK)
     try RegDeleteKey(OLD_UNINST_REG)
     try DirDelete(OLD_INSTALL_DIR, true)
 }

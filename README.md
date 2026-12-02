@@ -99,7 +99,9 @@ To undo auto-start, delete that shortcut.
 GitHub Actions builds a release on every push to `master` that changes
 `windows/`, `macos/`, `linux/` or the workflow. It compiles `rewrite.exe`
 and `RewriteSetup.exe` with Ahk2Exe, tags the release
-`v1.4.<run number>`, and publishes it with generated notes.
+`v1.4.<run number>`, and publishes it with generated notes. Only
+`RewriteSetup.exe` is published for Windows. It contains `rewrite.exe`, so
+every Windows user gets a real install that Uninstall can remove.
 
 ## Known limitations
 

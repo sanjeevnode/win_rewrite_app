@@ -92,8 +92,8 @@ DoInstall(*) {
 
         if cbStart.Value
             FileCreateShortcut(INSTALL_DIR "\rewrite.exe", STARTUP_LNK, INSTALL_DIR)
-        else if FileExist(STARTUP_LNK)
-            FileDelete(STARTUP_LNK)
+        else
+            DeleteStartupShortcut(STARTUP_LNK)
 
         ; Register in Control Panel / Settings > Apps (per-user, no admin needed)
         RegWrite(APP_NAME, "REG_SZ", UNINST_REG, "DisplayName")
