@@ -128,8 +128,11 @@ DoUninstall() {
     ; Delete the install folder after this process exits (an exe can't delete itself
     ; while running). Always INSTALL_DIR, never A_ScriptDir: a copy of rewrite.exe
     ; run from Downloads must not delete the Downloads folder.
+    ; Start cmd in A_Temp: by default it inherits this script's working directory
+    ; (INSTALL_DIR), and Windows cannot remove a folder that is a current directory,
+    ; so rd deleted the files but left an empty folder.
     if DirExist(INSTALL_DIR)
-        Run(A_ComSpec ' /c timeout /t 2 /nobreak >nul & rd /s /q "' INSTALL_DIR '"', , "Hide")
+        Run(A_ComSpec ' /c timeout /t 2 /nobreak >nul & rd /s /q "' INSTALL_DIR '"', A_Temp, "Hide")
     ExitApp
 }
 
